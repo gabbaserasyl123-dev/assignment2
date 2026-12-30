@@ -35,3 +35,13 @@ func (s *Store[K, V]) Delete(k K) bool {
 	}
 	return ok
 }
+
+func (s *Store[K, V]) Snapshot() map[K]V {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	result := make(map[K]V, len(s.data))
+	for k, v := range s.data {
+		result[k] = v
+	}
+	return result
+}
