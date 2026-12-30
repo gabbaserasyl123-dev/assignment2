@@ -9,7 +9,7 @@ type Store[K comparable, V any] struct {
 
 func NewStore[K comparable, V any]() *Store[K, V] {
 	return &Store[K, V]{
-		data: make(map[K]V)
+		data: make(map[K]V),
 	}
 }
 
