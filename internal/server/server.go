@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -28,6 +29,8 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /data", s.createPair)
+	mux.HandleFunc("GET /data", s.listPairs)
+	mux.HandleFunc("GET /data/{key}", s.getPair)
 	return mux
 }
 
@@ -43,4 +46,19 @@ func (s *Server) createPair(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.Set(p.Key, p.Value)
 	writeJSON(w, http.StatusCreated, p)
+}
+
+func (s *Server) listPairs(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.store.Snapshot())
+}
+
+func (s *Server) getPair(w http.ResponseWriter, r *http.Request) {
+	key := r.PathValue("key")
+	value, ok := s.store.Get(key)
+	if !ok {
+		msg := fmt.Sprintf("key %s not found", key)
+		writeJSON(w, http.StatusNotFound, model.ErrorResponse{Error: msg})
+		return
+	}
+	writeJSON(w, http.StatusOK, model.Pair{Key: key, Value: value})
 }
