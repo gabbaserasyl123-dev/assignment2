@@ -8,3 +8,9 @@ type Pair struct {
 type ErrorResponse struct {
 	Error string `json:"error"`
 }
+
+type Stats struct {
+	Requests      int64 `json:"requests"`
+	Keys          int   `json:"keys"`
+	UptimeSeconds int   `json:"uptime_seconds"`
+}

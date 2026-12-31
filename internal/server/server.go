@@ -5,13 +5,15 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sync/atomic"
 
 	"github.com/gabbaserasyl123-dev/assignment2/internal/model"
 	"github.com/gabbaserasyl123-dev/assignment2/internal/store"
 )
 
 type Server struct {
-	store *store.Store[string, string]
+	store    *store.Store[string, string]
+	requests atomic.Int64
 }
 
 func New(s *store.Store[string, string]) *Server {
@@ -32,7 +34,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /data", s.listPairs)
 	mux.HandleFunc("GET /data/{key}", s.getPair)
 	mux.HandleFunc("DELETE /data/{key}", s.deletePair)
-	return mux
+	return s.countRequests(mux)
 }
 
 func (s *Server) createPair(w http.ResponseWriter, r *http.Request) {
@@ -72,4 +74,11 @@ func (s *Server) deletePair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"deleted": key})
+}
+
+func (s *Server) countRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.requests.Add(1)
+		next.ServeHTTP(w, r)
+	})
 }
