@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"sync/atomic"
+	"time"
 
 	"github.com/gabbaserasyl123-dev/assignment2/internal/model"
 	"github.com/gabbaserasyl123-dev/assignment2/internal/store"
@@ -14,10 +15,11 @@ import (
 type Server struct {
 	store    *store.Store[string, string]
 	requests atomic.Int64
+	started  time.Time
 }
 
 func New(s *store.Store[string, string]) *Server {
-	return &Server{store: s}
+	return &Server{store: s, started: time.Now()}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -34,6 +36,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /data", s.listPairs)
 	mux.HandleFunc("GET /data/{key}", s.getPair)
 	mux.HandleFunc("DELETE /data/{key}", s.deletePair)
+	mux.HandleFunc("GET /stats", s.getStats)
+	mux.HandleFunc("/data", methodNotAllowed)
+	mux.HandleFunc("/data/{key}", methodNotAllowed)
+	mux.HandleFunc("/stats", methodNotAllowed)
+	mux.HandleFunc("/", notFound)
 	return s.countRequests(mux)
 }
 
@@ -81,4 +88,24 @@ func (s *Server) countRequests(next http.Handler) http.Handler {
 		s.requests.Add(1)
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (s *Server) Stats() model.Stats {
+	return model.Stats{
+		Requests:      s.requests.Load(),
+		Keys:          len(s.store.Snapshot()),
+		UptimeSeconds: int(time.Since(s.started).Seconds()),
+	}
+}
+
+func (s *Server) getStats(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.Stats())
+}
+
+func methodNotAllowed(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusMethodNotAllowed, model.ErrorResponse{Error: "method not allowed"})
+}
+
+func notFound(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusNotFound, model.ErrorResponse{Error: "not found"})
 }
