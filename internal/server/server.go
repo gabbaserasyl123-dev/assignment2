@@ -31,6 +31,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /data", s.createPair)
 	mux.HandleFunc("GET /data", s.listPairs)
 	mux.HandleFunc("GET /data/{key}", s.getPair)
+	mux.HandleFunc("DELETE /data/{key}", s.deletePair)
 	return mux
 }
 
@@ -61,4 +62,14 @@ func (s *Server) getPair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, model.Pair{Key: key, Value: value})
+}
+
+func (s *Server) deletePair(w http.ResponseWriter, r *http.Request) {
+	key := r.PathValue("key")
+	if !s.store.Delete(key) {
+		msg := fmt.Sprintf("key %s not found", key)
+		writeJSON(w, http.StatusNotFound, model.ErrorResponse{Error: msg})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"deleted": key})
 }
